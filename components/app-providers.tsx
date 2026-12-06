@@ -4,7 +4,7 @@ import { NetworkProvider } from '@/features/network/network-provider'
 import { MobileWalletProvider } from '@wallet-ui/react-native-web3js'
 import { useNetwork } from '@/features/network/use-network'
 
-const identity = { name: 'Sift' }
+const identity = { name: 'Sift', uri: 'https://github.com/Nughair/sift' }
 const queryClient = new QueryClient()
 export function AppProviders({ children }: PropsWithChildren) {
   return (

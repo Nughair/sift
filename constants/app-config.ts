@@ -1,19 +1,8 @@
-import { clusterApiUrl } from '@solana/web3.js'
 import { SolanaCluster } from '@wallet-ui/react-native-web3js'
+import { RPC } from '@/lib/wallet'
 
 export class AppConfig {
-  static name = 'sift'
-  static uri = 'https://example.com'
-  static networks: SolanaCluster[] = [
-    {
-      id: 'solana:devnet',
-      label: 'Devnet',
-      url: clusterApiUrl('devnet'),
-    },
-    {
-      id: 'solana:testnet',
-      label: 'Testnet',
-      url: clusterApiUrl('testnet'),
-    },
-  ]
+  static name = 'Sift'
+  static uri = 'https://github.com/Nughair/sift'
+  static networks: SolanaCluster[] = [{ id: 'solana:mainnet', label: 'Mainnet', url: RPC }]
 }

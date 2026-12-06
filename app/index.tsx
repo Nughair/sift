@@ -1,27 +1,68 @@
-import { NetworkFeatureIndex } from '@/features/network/network-feature-index'
-import { AccountFeatureIndex } from '@/features/account/account-feature-index'
-import { AppConfig } from '@/constants/app-config'
-import { Text, View } from 'react-native'
+import { useState } from 'react'
+import { Image } from 'expo-image'
+import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import React from 'react'
-import { appStyles } from '@/constants/app-styles'
+import { router } from 'expo-router'
+import { useQuery } from '@tanstack/react-query'
+import * as Clipboard from 'expo-clipboard'
+import { trendingTokens } from '@/lib/cg'
+import { extractMint } from '@/lib/parse'
+import { SKR } from '@/lib/jup'
+import { C, s } from '@/components/sift/theme'
+import { Attribution, Btn } from '@/components/sift/ui'
+import { WalletCard } from '@/components/sift/wallet-card'
 
-export default function HomeScreen() {
+export default function Home() {
+  const [text, setText] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const trending = useQuery({ queryKey: ['trending'], queryFn: trendingTokens, staleTime: 60_000 })
+  const go = (raw: string) => {
+    const m = extractMint(raw)
+    if (!m) return setErr("That doesn't look like a Solana token address or link.")
+    setErr(null)
+    router.push(`/report/${m}`)
+  }
   return (
-    <SafeAreaView style={appStyles.screen}>
-      <View style={appStyles.stack}>
-        <Text style={appStyles.title}>App Config</Text>
-        <View style={appStyles.card}>
-          <Text>
-            Name <Text style={{ fontWeight: 'bold' }}>{AppConfig.name}</Text>
-          </Text>
-          <Text>
-            URL <Text style={{ fontWeight: 'bold' }}>{AppConfig.uri}</Text>
-          </Text>
+    <SafeAreaView style={s.screen}>
+      <ScrollView contentContainerStyle={s.pad} refreshControl={<RefreshControl refreshing={trending.isFetching} onRefresh={() => { trending.refetch() }} />}>
+        <View style={{ marginTop: 8 }}>
+          <Text style={s.h1}>Sift</Text>
+          <Text style={s.mute}>Scan before you buy. Point it at a token QR or paste an address and get a plain-English risk check in seconds.</Text>
         </View>
-        <AccountFeatureIndex />
-        <NetworkFeatureIndex />
-      </View>
+        <View style={s.card}>
+          <Btn title="Scan a QR code" onPress={() => router.push('/scan')} />
+          <View style={s.row}>
+            <TextInput style={s.input} placeholder="Paste a mint, Solana Pay or DEX link" placeholderTextColor={C.mute} value={text} onChangeText={setText} autoCapitalize="none" autoCorrect={false} onSubmitEditing={() => go(text)} />
+          </View>
+          <View style={s.row}>
+            <View style={{ flex: 1 }}><Btn ghost title="Paste" onPress={async () => { const t = await Clipboard.getStringAsync(); setText(t); if (t) go(t) }} /></View>
+            <View style={{ flex: 1 }}><Btn title="Check" onPress={() => go(text)} disabled={!text.trim()} /></View>
+          </View>
+          {err && <Text style={{ color: C.bad, fontSize: 13 }}>{err}</Text>}
+        </View>
+        <WalletCard />
+        <Pressable onPress={() => router.push(`/report/${SKR}`)} style={[s.card, { borderColor: C.seeker }]}>
+          <Text style={[s.h2, { color: C.seeker }]}>SKR · Seeker token</Text>
+          <Text style={s.mute}>Check SKR, or pay for any buy with SKR from your Seeker wallet.</Text>
+        </Pressable>
+        <View style={s.card}>
+          <Text style={s.h2}>Trending on Solana right now</Text>
+          <Text style={s.mute}>Tap one to check it before you ape in.</Text>
+          {trending.isLoading && <Text style={s.mute}>Loading…</Text>}
+          {trending.error && <Text style={{ color: C.bad }}>Couldn't load trending. Pull to retry.</Text>}
+          {trending.data?.map((t) => (
+            <Pressable key={t.mint} onPress={() => router.push(`/report/${t.mint}`)} style={({ pressed }) => [s.row, { paddingVertical: 8, borderTopColor: C.line, borderTopWidth: 1, opacity: pressed ? 0.6 : 1 }]}>
+              {t.image ? <Image source={{ uri: t.image }} style={{ width: 28, height: 28, borderRadius: 14 }} /> : <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.line }} />}
+              <View style={{ flex: 1 }}>
+                <Text style={[s.p, { fontWeight: '700' }]}>{t.symbol}</Text>
+                <Text style={s.mute} numberOfLines={1}>{t.name}</Text>
+              </View>
+              <Text style={{ color: (t.change24 ?? 0) >= 0 ? C.good : C.bad, fontWeight: '700' }}>{t.change24 == null ? '' : `${t.change24 >= 0 ? '+' : ''}${t.change24.toFixed(1)}%`}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Attribution />
+      </ScrollView>
     </SafeAreaView>
   )
 }
