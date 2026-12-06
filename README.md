@@ -6,9 +6,14 @@ Built for the CoinGecko × Superteam **Long Tail: Seeker Mobile Apps** track. St
 
 **Download the APK:** [Releases](https://github.com/Nughair/sift/releases/latest) (arm64-v8a + armeabi-v7a, signed release build, Solana mainnet).
 
+**Demo:** [nughair.github.io/sift/demo.html](https://nughair.github.io/sift/demo.html) (phone recording, under 2 minutes). Direct file: [demo.mp4](https://github.com/Nughair/sift/releases/download/v1.0.0/sift-demo.mp4).
+
 ## Screenshots
 
-_See `docs/screenshots/`._
+![Home — wallet connected, trending on Solana](docs/screenshots/01-home.jpg)
+![Blep report — Be careful](docs/screenshots/02-blep-report.jpg)
+![P=NIS report — High risk](docs/screenshots/03-high-risk.jpg)
+![Jupiter quote, fair fill versus the CoinGecko price](docs/screenshots/04-fair-fill.jpg)
 
 ## What it does
 

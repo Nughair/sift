@@ -5,7 +5,7 @@ Deadline: 15 Dec 2026 23:59 UTC (16 Dec 06:59 WIB)
 
 1. **Public GitHub repository:** https://github.com/Nughair/sift
 2. **Link to your installable APK:** https://github.com/Nughair/sift/releases/download/v1.0.0/sift-v1.0.0.apk
-3. **Demo video (≤3 min):** _VIDEO_URL_ (record on the phone; see docs/RECORDING_GUIDE.md)
+3. **Demo video (≤3 min):** https://nughair.github.io/sift/demo.html  (1:11, H.264. Direct file: https://github.com/Nughair/sift/releases/download/v1.0.0/sift-demo.mp4)
 4. **Project name and one-line pitch:** Sift: scan a token QR or paste a link and get a plain-English risk check from CoinGecko on-chain data before you buy it with your Seeker wallet.
 5. **What role does Coingecko API play in your project?**
    It's the whole brain of the app. For any Solana token Sift pulls CoinGecko's on-chain data (token + top pools, token info, the last 300 trades of the deepest pool, trending pools, on-chain simple price) and turns it into a verdict with readable checks: liquidity, pool age, mint/freeze authority, honeypot flag, top-10 holder share, holder count, dev holding, GT score, live buy/sell pressure and 24h crash or pump. Before every swap it also compares the Jupiter quote against the CoinGecko price so you see a bad fill before signing. No API key ships in the APK; it uses the public keyless endpoints, with an optional server-side proxy for a paid key.
