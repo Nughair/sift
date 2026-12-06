@@ -30,6 +30,10 @@ Sift treats a Seeker as a first-class wallet. It reads the Seeker Genesis Token 
 
 ## What's new in 1.1.0
 
+<p><img src="docs/screenshots/v110-report-chart.jpg" width="260"> <img src="docs/screenshots/v110-checks-buy.jpg" width="260"></p>
+
+*v1.1.0 on a real Android phone: High-risk report with the CoinGecko OHLCV price chart, checks and buy panel.*
+
 - **Price chart on every report**: 24h / 7d / 30d candles from CoinGecko on-chain OHLCV.
 - **Watchlist**: tap ☆ Watch on any report. The home screen shows each token's price and how it moved since you added it.
 - **Your wallet, checked**: with a wallet connected, Sift prices every token you hold in one CoinGecko call, shows the total, and can scan your top holdings for risk, so you also check what you already own.
