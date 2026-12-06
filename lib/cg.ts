@@ -7,19 +7,30 @@ const CG = PROXY ? PROXY : 'https://api.coingecko.com/api/v3'
 export const dataSource = PROXY ? 'CoinGecko API (via proxy)' : 'CoinGecko public API · GeckoTerminal'
 
 const cache = new Map<string, { t: number; v: any }>()
+export let lastStale = false
 async function get(url: string, tries = 3): Promise<any> {
   const hit = cache.get(url)
   if (hit && Date.now() - hit.t < 45_000) return hit.v
+  let lastErr = 'Network error'
   for (let i = 0; i < tries; i++) {
-    const r = await fetch(url, { headers: { accept: 'application/json' } })
-    if (r.status === 429) { await new Promise((s) => setTimeout(s, 1500 * (i + 1))); continue }
-    if (r.status === 404) throw new Error('not-found')
-    if (!r.ok) throw new Error(`HTTP ${r.status}`)
-    const v = await r.json()
-    cache.set(url, { t: Date.now(), v })
-    return v
+    try {
+      const r = await fetch(url, { headers: { accept: 'application/json' } })
+      if (r.status === 429) { lastErr = 'rate'; await new Promise((s) => setTimeout(s, 1500 * (i + 1))); continue }
+      if (r.status === 404) throw new Error('not-found')
+      if (!r.ok) { lastErr = `CoinGecko returned HTTP ${r.status}`; continue }
+      const v = await r.json()
+      cache.set(url, { t: Date.now(), v })
+      lastStale = false
+      return v
+    } catch (e: any) {
+      if (e?.message === 'not-found') throw e
+      lastErr = e?.message?.includes('Network') ? 'Network error. Check your connection.' : lastErr
+      await new Promise((s) => setTimeout(s, 700))
+    }
   }
-  throw new Error('Rate limited by CoinGecko, try again in a few seconds')
+  // Rate limited or offline: fall back to the last good answer instead of a dead screen.
+  if (hit) { lastStale = true; return hit.v }
+  throw new Error(lastErr === 'rate' ? 'CoinGecko public API is busy (shared rate limit). Give it a few seconds and tap retry.' : lastErr)
 }
 const num = (x: any) => (x == null || x === '' ? null : Number(x))
 
@@ -42,7 +53,7 @@ export type TokenReport = {
 
 const yes = (v: any) => (v == null ? null : String(v).toLowerCase() === 'yes' || v === true)
 
-export async function tokenReport(mint: string): Promise<TokenReport> {
+export async function tokenReport(mint: string, lite = false): Promise<TokenReport> {
   const t = await get(`${GT}/networks/solana/tokens/${mint}?include=top_pools`)
   const a = t.data.attributes
   const dexes = new Map<string, string>()
@@ -72,7 +83,7 @@ export async function tokenReport(mint: string): Promise<TokenReport> {
     }
   } catch {}
   let recentTrades: Trades | null = null
-  if (pools[0]) {
+  if (pools[0] && !lite) {
     try {
       const tr = (await get(`${GT}/networks/solana/pools/${pools[0].address}/trades`)).data || []
       const s: Trades = { buys: 0, sells: 0, buyUsd: 0, sellUsd: 0, biggestSellUsd: 0, windowMin: 0 }
@@ -120,4 +131,27 @@ export async function prices(mints: string[]): Promise<Record<string, number>> {
 
 export async function solUsd(): Promise<number | null> {
   try { return (await get(`${CG}/simple/price?ids=solana&vs_currencies=usd`)).solana.usd } catch { return null }
+}
+
+export type Candle = { t: number; o: number; h: number; l: number; c: number; v: number }
+export type Range = '24h' | '7d' | '30d'
+export async function ohlcv(pool: string, range: Range): Promise<Candle[]> {
+  const q = range === '24h' ? 'hour?aggregate=1&limit=24' : range === '7d' ? 'hour?aggregate=4&limit=42' : 'day?aggregate=1&limit=30'
+  const j = await get(`${GT}/networks/solana/pools/${pool}/ohlcv/${q}&currency=usd`)
+  const l: number[][] = j.data?.attributes?.ohlcv_list || []
+  return l.map(([t, o, h, lo, c, v]) => ({ t: t * 1000, o, h, l: lo, c, v })).sort((a, b) => a.t - b.t)
+}
+
+export type Meta = { mint: string; symbol: string; name: string; priceUsd: number | null; image: string | null; reserveUsd: number | null }
+// Up to 30 tokens in one CoinGecko call: names, symbols and prices.
+export async function tokensMulti(mints: string[]): Promise<Record<string, Meta>> {
+  const out: Record<string, Meta> = {}
+  if (!mints.length) return out
+  const j = await get(`${GT}/networks/solana/tokens/multi/${mints.slice(0, 30).join(',')}`)
+  for (const t of j.data || []) {
+    const a = t.attributes
+    out[a.address] = { mint: a.address, symbol: a.symbol, name: a.name, priceUsd: num(a.price_usd), reserveUsd: num(a.total_reserve_in_usd),
+      image: a.image_url && a.image_url !== 'missing.png' ? a.image_url : null }
+  }
+  return out
 }

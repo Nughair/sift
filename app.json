@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sift",
     "slug": "sift",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "sift",
@@ -24,7 +24,8 @@
       "package": "com.nughair.sift",
       "permissions": [
         "android.permission.CAMERA"
-      ]
+      ],
+      "versionCode": 2
     },
     "web": {
       "output": "static",
@@ -66,6 +67,7 @@
     "experiments": {
       "reactCompiler": true,
       "typedRoutes": true
-    }
+    },
+    "description": "Scan before you buy: CoinGecko on-chain risk reports for Solana tokens, with a Mobile Wallet Adapter buy flow."
   }
 }

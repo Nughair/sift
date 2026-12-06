@@ -11,6 +11,7 @@ import { SKR } from '@/lib/jup'
 import { C, s } from '@/components/sift/theme'
 import { Attribution, Btn } from '@/components/sift/ui'
 import { WalletCard } from '@/components/sift/wallet-card'
+import { WalletScan, Watchlist } from '@/components/sift/portfolio'
 
 export default function Home() {
   const [text, setText] = useState('')
@@ -41,6 +42,8 @@ export default function Home() {
           {err && <Text style={{ color: C.bad, fontSize: 13 }}>{err}</Text>}
         </View>
         <WalletCard />
+        <WalletScan />
+        <Watchlist />
         <Pressable onPress={() => router.push(`/report/${SKR}`)} style={[s.card, { borderColor: C.seeker }]}>
           <Text style={[s.h2, { color: C.seeker }]}>SKR · Seeker token</Text>
           <Text style={s.mute}>Check SKR, or pay for any buy with SKR from your Seeker wallet.</Text>

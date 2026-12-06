@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
-import { Linking, ScrollView, Share, Text, View } from 'react-native'
+import { Linking, RefreshControl, ScrollView, Share, Text, View } from 'react-native'
 import { Image } from 'expo-image'
 import { Stack, useLocalSearchParams } from 'expo-router'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { useMobileWallet } from '@wallet-ui/react-native-web3js'
-import { prices, tokenReport, dataSource } from '@/lib/cg'
+import { prices, tokenReport, dataSource, lastStale } from '@/lib/cg'
+import { loadWatch, toggleWatch } from '@/lib/watch'
+import { PriceChart } from '@/components/sift/chart'
 import { analyze, fmtUsd, quoteChecks, type Check } from '@/lib/analyze'
 import { quote, routeLabel, swapTransaction, SKR, SOL } from '@/lib/jup'
 import { PAY_TOKENS } from '@/lib/wallet'
@@ -19,6 +21,8 @@ const AMOUNTS: Record<string, number[]> = { SOL: [0.01, 0.05, 0.1, 0.5], USDC: [
 export default function Report() {
   const { mint } = useLocalSearchParams<{ mint: string }>()
   const q = useQuery({ queryKey: ['report', mint], queryFn: () => tokenReport(mint!), enabled: !!mint, staleTime: 45_000, retry: 1 })
+  const qc = useQueryClient()
+  const watch = useQuery({ queryKey: ['watch'], queryFn: loadWatch })
   const v = useMemo(() => (q.data ? analyze(q.data) : null), [q.data])
   if (q.isLoading) return <Center text="Reading on-chain data from CoinGecko…" />
   if (q.error || !q.data || !v)
@@ -30,7 +34,7 @@ export default function Report() {
       message: `${r.symbol} on Sift: ${v.label} (${v.summary})\n${v.checks.filter((c) => c.level !== 'good').map((c) => `• ${c.title}`).join('\n')}\nhttps://www.geckoterminal.com/solana/tokens/${r.mint}\nData: CoinGecko`,
     })
   return (
-    <ScrollView contentContainerStyle={s.pad}>
+    <ScrollView contentContainerStyle={s.pad} refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch() }} />}>
       <Stack.Screen options={{ title: r.symbol }} />
       <View style={[s.card, { borderColor: col, borderWidth: 2 }]}>
         <View style={s.row}>
@@ -39,6 +43,7 @@ export default function Report() {
             <Text style={s.h2}>{r.name}</Text>
             <Text style={s.mute} selectable>{r.mint.slice(0, 6)}…{r.mint.slice(-6)}</Text>
           </View>
+          <Chip label={watch.data?.some((x) => x.mint === r.mint) ? '★ Watching' : '☆ Watch'} on={!!watch.data?.some((x) => x.mint === r.mint)} onPress={async () => { await toggleWatch({ mint: r.mint, symbol: r.symbol, name: r.name, image: r.image, addedPrice: r.priceUsd }); Haptics.selectionAsync(); qc.invalidateQueries({ queryKey: ['watch'] }) }} />
         </View>
         <Text style={{ fontSize: 28, fontWeight: '800', color: col }}>{v.label}</Text>
         <Text style={s.p}>{v.summary}</Text>
@@ -49,6 +54,8 @@ export default function Report() {
           <Stat k={r.mcap ? 'Mcap' : 'FDV'} v={r.mcap ? fmtUsd(r.mcap) : r.fdv ? fmtUsd(r.fdv) : '–'} />
         </View>
       </View>
+      {lastStale ? <Text style={[s.mute, { textAlign: 'center' }]}>CoinGecko is rate-limiting right now, showing the last data we got. Pull down to retry.</Text> : null}
+      {r.pools[0] ? <PriceChart pool={r.pools[0].address} /> : null}
       <View style={s.card}>
         <Text style={s.h2}>What we checked</Text>
         {v.checks.map((c) => <CheckRow key={c.id} c={c} />)}
