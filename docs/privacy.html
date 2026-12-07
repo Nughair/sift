@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sift privacy policy</title>
 <style>body{margin:0;background:#F4EFE6;color:#1E1B16;font:16px/1.55 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:28px 16px 56px}a{color:#1E1B16}</style></head><body><main>
 <p><a href="./">← Sift</a></p><h1>Privacy policy</h1><p>Last updated 7 December 2026.</p>
-<p>Sift has no accounts, no analytics and no ad or tracking SDKs. The developer does not receive any data from the app.</p>
+<p>Sift has no accounts, no analytics and no ad or tracking SDKs. Sift does not create user profiles or collect analytics.</p>
 <h2>What the app sends, and to whom</h2>
-<ul><li><b>Token addresses you check</b> go to CoinGecko (GeckoTerminal public API) to fetch market and security data.</li>
+<ul><li><b>Token addresses you check or watch</b> go through the Sift proxy on Netlify to CoinGecko for market and security data, including background alerts and widget refreshes. If the proxy is unavailable, Sift uses the public CoinGecko or GeckoTerminal API directly. These services receive normal network request information such as your IP address.</li>
 <li><b>Swap requests</b> (token mints and amount) go to Jupiter to get a quote and build a transaction. This only happens when you tap Get price quote or Buy.</li>
 <li><b>Your wallet address</b> (only after you connect) goes to Jupiter and a public Solana RPC to read balances.</li></ul>
 <h2>On your device</h2>
-<p>Your watchlist is stored locally on your phone. Sift never sees your seed phrase or private keys: transactions are signed inside your own wallet app through Mobile Wallet Adapter. The camera is used only to read QR codes; nothing is recorded or stored.</p>
+<p>Your watchlist is stored locally on your phone. Sift never sees your seed phrase or private keys: transactions are signed inside your own wallet app through Mobile Wallet Adapter. The camera is used only to read QR codes; nothing is recorded or stored. Alert rules, reference prices and check times are stored locally. Notification permission is requested only when you turn alerts on; no push token is collected. The clipboard helper reads text only while home is focused and the app is in the foreground. Clipboard text is not sent to a service unless you open a report. Signing a report is free and verified locally. Sharing sends the signed text and signature through the app you choose. The optional Solana stamp publishes the mint, verdict and a short report hash on-chain and requires a network fee.</p>
 <h2>Contact</h2><p>Open an issue at <a href="https://github.com/Nughair/sift/issues">github.com/Nughair/sift</a> or reach @0xnughair on X.</p>
 </main></body></html>

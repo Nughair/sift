@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
 import { C, levelColor, s } from './theme'
 import type { Check } from '@/lib/analyze'
 
@@ -32,5 +32,7 @@ export function CheckRow({ c }: { c: Check }) {
   )
 }
 export function Attribution() {
-  return <Text style={s.attrib}>On-chain data provided by CoinGecko (GeckoTerminal) · Swaps routed by Jupiter</Text>
+  return <Text style={s.attrib} accessibilityRole="link" onPress={() => Linking.openURL('https://www.coingecko.com/')}>
+    Data provided by CoinGecko
+  </Text>
 }

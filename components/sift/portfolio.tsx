@@ -37,7 +37,7 @@ export function WalletScan() {
     <View style={s.card}>
       <Text style={s.h2}>Your wallet, checked</Text>
       {meta.isLoading ? <Text style={s.mute}>Pricing your tokens with CoinGecko…</Text> : null}
-      {meta.error ? <Text style={s.mute}>Couldn't price your tokens right now.</Text> : null}
+      {meta.error ? <Text style={s.mute}>Could not price your tokens right now.</Text> : null}
       {rows.length === 0 && !meta.isLoading ? <Text style={s.mute}>No priced tokens in this wallet yet. Buy something through a report and it shows up here.</Text> : null}
       {rows.length > 0 ? <Text style={s.mute}>≈ {fmtUsd(total)} across {rows.length} priced token{rows.length > 1 ? 's' : ''} (CoinGecko prices)</Text> : null}
       {rows.slice(0, 8).map(({ h, m, usd }) => {

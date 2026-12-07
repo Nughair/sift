@@ -1,20 +1,31 @@
-// CoinGecko data layer. No API key ships in the app:
-// - default: CoinGecko's public keyless endpoints (GeckoTerminal on-chain API + api.coingecko.com)
-// - optional: EXPO_PUBLIC_CG_PROXY points at your own proxy that holds a CoinGecko key server-side
-const PROXY = process.env.EXPO_PUBLIC_CG_PROXY?.replace(/\/$/, '')
-const GT = PROXY ? `${PROXY}/onchain` : 'https://api.geckoterminal.com/api/v2'
-const CG = PROXY ? PROXY : 'https://api.coingecko.com/api/v3'
-export const dataSource = PROXY ? 'CoinGecko API (via proxy)' : 'CoinGecko public API · GeckoTerminal'
+// Keys stay on the proxy. A network error or 5xx uses the public API for that request.
+export const PROXY = (process.env.EXPO_PUBLIC_CG_PROXY || 'https://sift-cg.netlify.app/cg').replace(/\/$/, '')
+const GT = `${PROXY}/onchain`
+const CG = PROXY
+export const dataSource = 'CoinGecko via proxy · public API fallback'
 
 const cache = new Map<string, { t: number; v: any }>()
 export let lastStale = false
-async function get(url: string, tries = 3): Promise<any> {
+export type FetchOptions = { fresh?: boolean; allowStale?: boolean }
+async function fetchTimed(url: string) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 12_000)
+  try { return await fetch(url, { headers: { accept: 'application/json' }, signal: controller.signal }) }
+  finally { clearTimeout(timer) }
+}
+async function get(url: string, options: FetchOptions = {}): Promise<any> {
   const hit = cache.get(url)
-  if (hit && Date.now() - hit.t < 45_000) return hit.v
+  if (!options.fresh && hit && Date.now() - hit.t < 45_000) { lastStale = false; return hit.v }
+  const path = url.slice(PROXY.length)
+  const direct = path.startsWith('/onchain/')
+    ? `https://api.geckoterminal.com/api/v2${path.slice(8)}`
+    : `https://api.coingecko.com/api/v3${path}`
   let lastErr = 'Network error'
-  for (let i = 0; i < tries; i++) {
+  for (let i = 0; i < 3; i++) {
     try {
-      const r = await fetch(url, { headers: { accept: 'application/json' } })
+      let r: Response | undefined
+      try { r = await fetchTimed(url) } catch { /* Try the public endpoint below. */ }
+      if (!r || r.status >= 500 || r.status === 403 || r.status === 402) r = await fetchTimed(direct)
       if (r.status === 429) { lastErr = 'rate'; await new Promise((s) => setTimeout(s, 1500 * (i + 1))); continue }
       if (r.status === 404) throw new Error('not-found')
       if (!r.ok) { lastErr = `CoinGecko returned HTTP ${r.status}`; continue }
@@ -24,15 +35,15 @@ async function get(url: string, tries = 3): Promise<any> {
       return v
     } catch (e: any) {
       if (e?.message === 'not-found') throw e
-      lastErr = e?.message?.includes('Network') ? 'Network error. Check your connection.' : lastErr
+      lastErr = 'Network error. Check your connection.'
       await new Promise((s) => setTimeout(s, 700))
     }
   }
   // Rate limited or offline: fall back to the last good answer instead of a dead screen.
-  if (hit) { lastStale = true; return hit.v }
-  throw new Error(lastErr === 'rate' ? 'CoinGecko public API is busy (shared rate limit). Give it a few seconds and tap retry.' : lastErr)
+  if (hit && options.allowStale !== false) { lastStale = true; return hit.v }
+  throw new Error(lastErr === 'rate' ? 'CoinGecko is busy. Give it a few seconds and tap retry.' : lastErr)
 }
-const num = (x: any) => (x == null || x === '' ? null : Number(x))
+const num = (x: any) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Number(x))
 
 export type Pool = {
   address: string; name: string; dex: string; reserveUsd: number; createdAt: string | null
@@ -48,17 +59,16 @@ export type Trades = { buys: number; sells: number; buyUsd: number; sellUsd: num
 export type TokenReport = {
   mint: string; name: string; symbol: string; decimals: number; image: string | null
   priceUsd: number | null; fdv: number | null; mcap: number | null; totalReserveUsd: number | null
-  volume24hUsd: number | null; pools: Pool[]; info: Info | null; recentTrades: Trades | null; fetchedAt: number
+  volume24hUsd: number | null; pools: Pool[]; info: Info | null; recentTrades: Trades | null; fetchedAt: number; stale?: boolean
 }
 
 const yes = (v: any) => (v == null ? null : String(v).toLowerCase() === 'yes' || v === true)
 
-export async function tokenReport(mint: string, lite = false): Promise<TokenReport> {
-  const t = await get(`${GT}/networks/solana/tokens/${mint}?include=top_pools`)
-  const a = t.data.attributes
-  const dexes = new Map<string, string>()
-  const pools: Pool[] = (t.included || [])
-    .filter((x: any) => x.type === 'pool')
+function reportFromToken(token: any, included: any[] = []): TokenReport {
+  const a = token.attributes
+  const ids = new Set((token.relationships?.top_pools?.data || []).map((p: any) => p.id))
+  const pools: Pool[] = included
+    .filter((x: any) => x.type === 'pool' && ids.has(x.id))
     .map((p: any) => {
       const pa = p.attributes
       const tx = pa.transactions?.h24 || {}
@@ -70,22 +80,41 @@ export async function tokenReport(mint: string, lite = false): Promise<TokenRepo
       }
     })
     .sort((x: Pool, y: Pool) => y.reserveUsd - x.reserveUsd)
-  void dexes
-  let info: Info | null = null
-  try {
-    const i = (await get(`${GT}/networks/solana/tokens/${mint}/info`)).data.attributes
-    info = {
+  return {
+    mint: a.address, name: a.name, symbol: a.symbol, decimals: a.decimals, image: a.image_url && a.image_url !== 'missing.png' ? a.image_url : null,
+    priceUsd: num(a.price_usd), fdv: num(a.fdv_usd), mcap: num(a.market_cap_usd), totalReserveUsd: num(a.total_reserve_in_usd),
+    volume24hUsd: num(a.volume_usd?.h24), pools, info: null, recentTrades: null, fetchedAt: Date.now(),
+  }
+}
+
+export async function tokenInfo(mint: string, options: FetchOptions = {}): Promise<Info> {
+    const i = (await get(`${GT}/networks/solana/tokens/${mint}/info`, options)).data.attributes
+    return {
       gtScore: num(i.gt_score), verified: !!i.gt_verified, holders: num(i.holders?.count),
       top10: num(i.holders?.distribution_percentage?.top_10),
       mintAuthority: yes(i.mint_authority), freezeAuthority: yes(i.freeze_authority),
       honeypot: yes(i.is_honeypot), devHolding: num(i.developer_holding_percentage),
       websites: i.websites || [], twitter: i.twitter_handle || null, description: i.description || '',
     }
+}
+
+export async function tokenReport(mint: string, lite = false): Promise<TokenReport> {
+  const url = `${GT}/networks/solana/tokens/${mint}?include=top_pools`
+  const t = await get(url)
+  const report = reportFromToken(t.data, t.included)
+  report.fetchedAt = cache.get(url)?.t ?? report.fetchedAt
+  report.stale = Date.now() - report.fetchedAt >= 45_000
+  const { pools } = report
+  try {
+    report.info = await tokenInfo(mint)
+    report.stale ||= Date.now() - (cache.get(`${GT}/networks/solana/tokens/${mint}/info`)?.t ?? 0) >= 45_000
   } catch {}
   let recentTrades: Trades | null = null
   if (pools[0] && !lite) {
     try {
-      const tr = (await get(`${GT}/networks/solana/pools/${pools[0].address}/trades`)).data || []
+      const tradesUrl = `${GT}/networks/solana/pools/${pools[0].address}/trades`
+      const tr = (await get(tradesUrl)).data || []
+      report.stale ||= Date.now() - (cache.get(tradesUrl)?.t ?? 0) >= 45_000
       const s: Trades = { buys: 0, sells: 0, buyUsd: 0, sellUsd: 0, biggestSellUsd: 0, windowMin: 0 }
       let lo = Infinity, hi = 0
       for (const x of tr) {
@@ -98,11 +127,7 @@ export async function tokenReport(mint: string, lite = false): Promise<TokenRepo
       recentTrades = tr.length ? s : null
     } catch {}
   }
-  return {
-    mint, name: a.name, symbol: a.symbol, decimals: a.decimals, image: a.image_url && a.image_url !== 'missing.png' ? a.image_url : null,
-    priceUsd: num(a.price_usd), fdv: num(a.fdv_usd), mcap: num(a.market_cap_usd), totalReserveUsd: num(a.total_reserve_in_usd),
-    volume24hUsd: num(a.volume_usd?.h24), pools, info, recentTrades, fetchedAt: Date.now(),
-  }
+  return { ...report, recentTrades }
 }
 
 export type Trending = { mint: string; symbol: string; name: string; priceUsd: number | null; change24: number | null; image: string | null }
@@ -142,16 +167,16 @@ export async function ohlcv(pool: string, range: Range): Promise<Candle[]> {
   return l.map(([t, o, h, lo, c, v]) => ({ t: t * 1000, o, h, l: lo, c, v })).sort((a, b) => a.t - b.t)
 }
 
-export type Meta = { mint: string; symbol: string; name: string; priceUsd: number | null; image: string | null; reserveUsd: number | null }
+export type Meta = { mint: string; symbol: string; name: string; priceUsd: number | null; image: string | null; reserveUsd: number | null; report: TokenReport }
 // Up to 30 tokens in one CoinGecko call: names, symbols and prices.
-export async function tokensMulti(mints: string[]): Promise<Record<string, Meta>> {
+export async function tokensMulti(mints: string[], options: FetchOptions & { includePools?: boolean } = {}): Promise<Record<string, Meta>> {
   const out: Record<string, Meta> = {}
   if (!mints.length) return out
-  const j = await get(`${GT}/networks/solana/tokens/multi/${mints.slice(0, 30).join(',')}`)
+  const j = await get(`${GT}/networks/solana/tokens/multi/${mints.slice(0, 30).join(',')}${options.includePools ? '?include=top_pools' : ''}`, options)
   for (const t of j.data || []) {
     const a = t.attributes
     out[a.address] = { mint: a.address, symbol: a.symbol, name: a.name, priceUsd: num(a.price_usd), reserveUsd: num(a.total_reserve_in_usd),
-      image: a.image_url && a.image_url !== 'missing.png' ? a.image_url : null }
+      image: a.image_url && a.image_url !== 'missing.png' ? a.image_url : null, report: reportFromToken(t, j.included) }
   }
   return out
 }

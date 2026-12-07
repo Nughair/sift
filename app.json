@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sift",
     "slug": "sift",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "sift",
@@ -18,14 +18,17 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "predictiveBackGestureEnabled": false,
       "package": "com.nughair.sift",
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS"
       ],
-      "versionCode": 2
+      "versionCode": 3
     },
     "web": {
       "output": "static",
@@ -61,6 +64,32 @@
           "cameraPermission": "Sift uses the camera to read token QR codes.",
           "recordAudioAndroid": false,
           "microphonePermission": false
+        }
+      ],
+      "expo-background-task",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "sift-price-risk"
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "SiftWatchlist",
+              "label": "Sift watchlist",
+              "description": "Your first three watched tokens, prices and risk verdicts.",
+              "minWidth": "280dp",
+              "minHeight": "200dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 3,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/images/widget-preview.png"
+            }
+          ]
         }
       ]
     ],

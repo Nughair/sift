@@ -44,3 +44,6 @@ app-example
 
 .env
 *.jks
+
+# Local Netlify folder
+.netlify

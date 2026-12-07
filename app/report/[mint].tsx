@@ -5,9 +5,10 @@ import { Stack, useLocalSearchParams } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { useMobileWallet } from '@wallet-ui/react-native-web3js'
-import { prices, tokenReport, dataSource, lastStale } from '@/lib/cg'
+import { prices, tokenReport, dataSource } from '@/lib/cg'
 import { loadWatch, toggleWatch } from '@/lib/watch'
 import { PriceChart } from '@/components/sift/chart'
+import { SignReport } from '@/components/sift/sign-report'
 import { analyze, fmtUsd, quoteChecks, type Check } from '@/lib/analyze'
 import { quote, routeLabel, swapTransaction, SKR, SOL } from '@/lib/jup'
 import { PAY_TOKENS } from '@/lib/wallet'
@@ -31,7 +32,7 @@ export default function Report() {
   const col = levelColor(v.level)
   const share = () =>
     Share.share({
-      message: `${r.symbol} on Sift: ${v.label} (${v.summary})\n${v.checks.filter((c) => c.level !== 'good').map((c) => `• ${c.title}`).join('\n')}\nhttps://www.geckoterminal.com/solana/tokens/${r.mint}\nData: CoinGecko`,
+      message: `${r.symbol} on Sift: ${v.label} (${v.summary})\n${v.checks.filter((c) => c.level !== 'good').map((c) => `• ${c.title}`).join('\n')}\nhttps://www.geckoterminal.com/solana/tokens/${r.mint}\nData provided by CoinGecko`,
     })
   return (
     <ScrollView contentContainerStyle={s.pad} refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch() }} />}>
@@ -43,7 +44,7 @@ export default function Report() {
             <Text style={s.h2}>{r.name}</Text>
             <Text style={s.mute} selectable>{r.mint.slice(0, 6)}…{r.mint.slice(-6)}</Text>
           </View>
-          <Chip label={watch.data?.some((x) => x.mint === r.mint) ? '★ Watching' : '☆ Watch'} on={!!watch.data?.some((x) => x.mint === r.mint)} onPress={async () => { await toggleWatch({ mint: r.mint, symbol: r.symbol, name: r.name, image: r.image, addedPrice: r.priceUsd }); Haptics.selectionAsync(); qc.invalidateQueries({ queryKey: ['watch'] }) }} />
+          <Chip label={watch.data?.some((x) => x.mint === r.mint) ? '★ Watching' : '☆ Watch'} on={!!watch.data?.some((x) => x.mint === r.mint)} onPress={async () => { await toggleWatch({ mint: r.mint, symbol: r.symbol, name: r.name, image: r.image, addedPrice: r.priceUsd, lastReserve: r.totalReserveUsd, lastVerdict: v.level }); Haptics.selectionAsync(); qc.invalidateQueries({ queryKey: ['watch'] }) }} />
         </View>
         <Text style={{ fontSize: 28, fontWeight: '800', color: col }}>{v.label}</Text>
         <Text style={s.p}>{v.summary}</Text>
@@ -54,12 +55,13 @@ export default function Report() {
           <Stat k={r.mcap ? 'Mcap' : 'FDV'} v={r.mcap ? fmtUsd(r.mcap) : r.fdv ? fmtUsd(r.fdv) : '–'} />
         </View>
       </View>
-      {lastStale ? <Text style={[s.mute, { textAlign: 'center' }]}>CoinGecko is rate-limiting right now, showing the last data we got. Pull down to retry.</Text> : null}
+      {r.stale ? <Text style={[s.mute, { textAlign: 'center' }]}>Showing the last saved CoinGecko data. Pull down to retry.</Text> : null}
       {r.pools[0] ? <PriceChart pool={r.pools[0].address} /> : null}
       <View style={s.card}>
         <Text style={s.h2}>What we checked</Text>
         {v.checks.map((c) => <CheckRow key={c.id} c={c} />)}
       </View>
+      <SignReport key={r.mint} report={r} verdict={v} />
       <BuyBox mint={r.mint} symbol={r.symbol} decimals={r.decimals} priceUsd={r.priceUsd} risky={v.level === 'bad'} />
       <View style={s.row}>
         <View style={{ flex: 1 }}><Btn ghost title="Share report" onPress={share} /></View>
@@ -67,7 +69,7 @@ export default function Report() {
       </View>
       <Text style={s.attrib}>{dataSource} · updated {new Date(r.fetchedAt).toLocaleTimeString()}</Text>
       <Attribution />
-      <Text style={s.attrib}>Not financial advice. A clean report doesn't make a token safe.</Text>
+      <Text style={s.attrib}>Not financial advice. A clean report does not make a token safe.</Text>
     </ScrollView>
   )
 }
